@@ -1,0 +1,95 @@
+{
+    "name": "Scheme Crawler Workflow",
+    "nodes": [
+        {
+            "id": "cron",
+            "type": "n8n-nodes-base.cron",
+            "parameters": {
+                "triggerTimes": {
+                    "item": [
+                        {
+                            "mode": "everyX",
+                            "value": 6,
+                            "unit": "hours"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": "scraper",
+            "type": "n8n-nodes-base.httpRequest",
+            "parameters": {
+                "url": "https://api.myscheme.gov.in/schemes",
+                "method": "GET",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            }
+        },
+        {
+            "id": "parser",
+            "type": "n8n-nodes-base.code",
+            "parameters": {
+                "jsCode": "// Parse raw scheme JSON into structured format\nconst schemes = $input.all();\nreturn schemes.map(s => ({\n  name: s.json.schemeName,\n  ministry: s.json.ministry,\n  state: s.json.state ?? 'Central',\n  eligibility: s.json.eligibilityCriteria,\n  documents: s.json.requiredDocuments,\n  benefit: s.json.benefitDetails,\n  portal_url: s.json.applyUrl,\n  deadline: s.json.lastDateToApply ?? null,\n}));"
+            }
+        },
+        {
+            "id": "db_upsert",
+            "type": "n8n-nodes-base.postgres",
+            "parameters": {
+                "operation": "upsert",
+                "table": "schemes",
+                "conflictTarget": "name",
+                "updateFields": [
+                    "ministry",
+                    "state",
+                    "eligibility_summary",
+                    "documents_required",
+                    "portal_url",
+                    "deadline",
+                    "last_crawled_at"
+                ]
+            }
+        },
+        {
+            "id": "vector_embed",
+            "type": "n8n-nodes-base.httpRequest",
+            "parameters": {
+                "url": "http://localhost:8000/api/agent/embed-schemes",
+                "method": "POST",
+                "body": "={{ JSON.stringify($json) }}"
+            }
+        }
+    ],
+    "connections": {
+        "cron": {
+            "main": [
+                [
+                    "scraper"
+                ]
+            ]
+        },
+        "scraper": {
+            "main": [
+                [
+                    "parser"
+                ]
+            ]
+        },
+        "parser": {
+            "main": [
+                [
+                    "db_upsert"
+                ]
+            ]
+        },
+        "db_upsert": {
+            "main": [
+                [
+                    "vector_embed"
+                ]
+            ]
+        }
+    }
+}

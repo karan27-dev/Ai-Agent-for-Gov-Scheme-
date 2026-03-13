@@ -1,0 +1,108 @@
+{
+    "name": "Scheme Application Automator",
+    "nodes": [
+        {
+            "id": "queue_trigger",
+            "type": "n8n-nodes-base.httpRequest",
+            "parameters": {
+                "url": "http://localhost:6379/blpop/application_queue",
+                "method": "GET"
+            }
+        },
+        {
+            "id": "fetch_scheme",
+            "type": "n8n-nodes-base.postgres",
+            "parameters": {
+                "operation": "select",
+                "table": "schemes",
+                "where": "id = '{{ $json.schemeId }}'"
+            }
+        },
+        {
+            "id": "fetch_docs",
+            "type": "n8n-nodes-base.postgres",
+            "parameters": {
+                "operation": "select",
+                "table": "documents",
+                "where": "user_id = '{{ $json.userId }}' AND status = 'verified'"
+            }
+        },
+        {
+            "id": "browser_automation",
+            "type": "n8n-nodes-base.executeCommand",
+            "parameters": {
+                "command": "node /automation/fill_form.js --scheme={{ $json.schemeName }} --user={{ $json.userId }} --portal={{ $json.portalUrl }}"
+            }
+        },
+        {
+            "id": "status_capture",
+            "type": "n8n-nodes-base.code",
+            "parameters": {
+                "jsCode": "// Capture confirmation page reference number\nconst output = $input.first().json.stdout;\nconst refMatch = output.match(/Reference[^:]*:\\s*([A-Z0-9-]+)/i);\nreturn [{ referenceNumber: refMatch ? refMatch[1] : null, submitted: !output.includes('ERROR') }];"
+            }
+        },
+        {
+            "id": "update_application",
+            "type": "n8n-nodes-base.httpRequest",
+            "parameters": {
+                "url": "http://localhost:8000/api/applications/{{ $json.applicationId }}",
+                "method": "PATCH",
+                "body": "={{ {status: $json.submitted ? 'submitted' : 'failed', referenceNumber: $json.referenceNumber} }}"
+            }
+        },
+        {
+            "id": "notify",
+            "type": "n8n-nodes-base.httpRequest",
+            "parameters": {
+                "url": "http://localhost:8000/api/n8n/trigger/notification_sender",
+                "method": "POST",
+                "body": "={{ {userId: $json.userId, type: 'status', title: 'Application Submitted', body: 'Ref: ' + $json.referenceNumber} }}"
+            }
+        }
+    ],
+    "connections": {
+        "queue_trigger": {
+            "main": [
+                [
+                    "fetch_scheme",
+                    "fetch_docs"
+                ]
+            ]
+        },
+        "fetch_scheme": {
+            "main": [
+                [
+                    "browser_automation"
+                ]
+            ]
+        },
+        "fetch_docs": {
+            "main": [
+                [
+                    "browser_automation"
+                ]
+            ]
+        },
+        "browser_automation": {
+            "main": [
+                [
+                    "status_capture"
+                ]
+            ]
+        },
+        "status_capture": {
+            "main": [
+                [
+                    "update_application"
+                ]
+            ]
+        },
+        "update_application": {
+            "main": [
+                [
+                    "notify"
+                ]
+            ]
+        }
+    }
+}

@@ -1,0 +1,93 @@
+{
+    "name": "Document OCR Pipeline",
+    "nodes": [
+        {
+            "id": "webhook",
+            "type": "n8n-nodes-base.webhook",
+            "parameters": {
+                "path": "document-upload",
+                "responseMode": "lastNode",
+                "httpMethod": "POST"
+            }
+        },
+        {
+            "id": "file_storage",
+            "type": "n8n-nodes-base.httpRequest",
+            "parameters": {
+                "url": "http://localhost:8000/api/documents/store",
+                "method": "POST"
+            }
+        },
+        {
+            "id": "ocr",
+            "type": "n8n-nodes-base.httpRequest",
+            "parameters": {
+                "url": "https://api.ocr.space/parse/image",
+                "method": "POST",
+                "body": "={{ {url: $json.fileUrl, apikey: $env.OCR_API_KEY} }}"
+            }
+        },
+        {
+            "id": "llm_extract",
+            "type": "n8n-nodes-base.httpRequest",
+            "parameters": {
+                "url": "https://api.openai.com/v1/chat/completions",
+                "method": "POST",
+                "body": "={{ {model:'gpt-4o', messages:[{role:'user', content:'Extract structured fields from this OCR text: ' + $json.ParsedText}]} }}"
+            }
+        },
+        {
+            "id": "validate",
+            "type": "n8n-nodes-base.code",
+            "parameters": {
+                "jsCode": "// Validate extracted fields against expected schema\nconst fields = JSON.parse($json.choices[0].message.content);\nconst errors = [];\nif (!fields.name) errors.push('Name field missing');\nif (!fields.date_of_birth && $input.first().json.docType === 'aadhaar') errors.push('DOB missing from Aadhaar');\nreturn [{ fields, errors, valid: errors.length === 0 }];"
+            }
+        },
+        {
+            "id": "profile_update",
+            "type": "n8n-nodes-base.httpRequest",
+            "parameters": {
+                "url": "http://localhost:8000/api/documents/{{ $json.documentId }}/ocr-result",
+                "method": "PATCH",
+                "body": "={{ {ocrFields: $json.fields, validationErrors: $json.errors, status: $json.valid ? 'verified' : 'rejected'} }}"
+            }
+        }
+    ],
+    "connections": {
+        "webhook": {
+            "main": [
+                [
+                    "file_storage"
+                ]
+            ]
+        },
+        "file_storage": {
+            "main": [
+                [
+                    "ocr"
+                ]
+            ]
+        },
+        "ocr": {
+            "main": [
+                [
+                    "llm_extract"
+                ]
+            ]
+        },
+        "llm_extract": {
+            "main": [
+                [
+                    "validate"
+                ]
+            ]
+        },
+        "validate": {
+            "main": [
+                [
+                    "profile_update"
+                ]
+            ]
+        }
+    }
+}

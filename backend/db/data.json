@@ -1,0 +1,176 @@
+{
+    "users": {
+        "default_user": {
+            "name": "karan singh",
+            "age": 20,
+            "gender": "\u092a\u0941\u0930\u0941\u0937",
+            "mobileNumber": "7774870242",
+            "state": "\u092e\u0939\u093e\u0930\u093e\u0937\u094d\u091f\u094d\u0930",
+            "district": "mumbai",
+            "village": "borivali",
+            "locationType": "\u0917\u094d\u0930\u093e\u092e\u0940\u0923",
+            "incomeRange": "1 \u0932\u093e\u0916-2.5 \u0932\u093e\u0916",
+            "occupation": "\u0926\u093f\u0939\u093e\u0921\u093c\u0940 \u092e\u091c\u0926\u0942\u0930",
+            "educationLevel": "\u092a\u094d\u0930\u093e\u0925\u092e\u093f\u0915",
+            "casteCategory": "\u090f\u0938\u0938\u0940",
+            "familySize": 4,
+            "dependents": 3,
+            "landOwnership": false,
+            "disabilityStatus": false,
+            "hasAadhaar": true,
+            "hasPan": true,
+            "hasBankAccount": true,
+            "id": "default_user"
+        }
+    },
+    "applications": [
+        {
+            "id": "9c424ade-4ed1-4116-adb2-7e6019fb8af8",
+            "userId": "default_user",
+            "schemeId": "s1",
+            "schemeName": "PM Fasal Bima Yojana",
+            "status": "submitted",
+            "submittedAt": "2026-03-13T14:58:29.852747",
+            "updatedAt": "2026-03-13T14:58:29.852769",
+            "referenceNumber": "SY-9C424ADE",
+            "pdfUrl": null,
+            "timeline": [
+                {
+                    "id": "0c55a025-6bd2-426a-b5bc-3e1804d77cab",
+                    "label": "Matched",
+                    "description": "Scheme matched by AI agent",
+                    "timestamp": "2026-03-13T14:58:29.852800",
+                    "status": "done",
+                    "icon": "sparkles"
+                },
+                {
+                    "id": "607dc701-df0d-4204-9c2e-bafad281a29d",
+                    "label": "Application Submitted",
+                    "description": "Auto-submitted via portal automation",
+                    "timestamp": "2026-03-13T14:58:29.852808",
+                    "status": "done",
+                    "icon": "send"
+                },
+                {
+                    "id": "4c254e54-6dc7-44ca-8db4-211947d5bc88",
+                    "label": "Under Review",
+                    "description": "Government office is reviewing application",
+                    "timestamp": "",
+                    "status": "active",
+                    "icon": "clock"
+                }
+            ]
+        },
+        {
+            "id": "2dc96176-d470-4c93-8272-037639f03ee5",
+            "userId": "default_user",
+            "schemeId": "s2",
+            "schemeName": "PM Kisan Samman Nidhi",
+            "status": "submitted",
+            "submittedAt": "2026-03-13T14:59:06.437182",
+            "updatedAt": "2026-03-13T14:59:06.437688",
+            "referenceNumber": "SY-2DC96176",
+            "pdfUrl": null,
+            "timeline": [
+                {
+                    "id": "405f9694-a77c-406f-91f3-603807bbdf44",
+                    "label": "Matched",
+                    "description": "Scheme matched by AI agent",
+                    "timestamp": "2026-03-13T14:59:06.437765",
+                    "status": "done",
+                    "icon": "sparkles"
+                },
+                {
+                    "id": "19e6fe46-5a3a-416f-ad4c-fa8ac12e88ad",
+                    "label": "Application Submitted",
+                    "description": "Auto-submitted via portal automation",
+                    "timestamp": "2026-03-13T14:59:06.437790",
+                    "status": "done",
+                    "icon": "send"
+                },
+                {
+                    "id": "075acd36-1c25-4f2a-a2b1-4919c1cbe6bb",
+                    "label": "Under Review",
+                    "description": "Government office is reviewing application",
+                    "timestamp": "",
+                    "status": "active",
+                    "icon": "clock"
+                }
+            ]
+        },
+        {
+            "id": "612d3cac-5039-49f5-8186-20941a869cfd",
+            "userId": "default_user",
+            "schemeId": "s1",
+            "schemeName": "PM Fasal Bima Yojana",
+            "status": "submitted",
+            "submittedAt": "2026-03-13T14:59:28.473745",
+            "updatedAt": "2026-03-13T14:59:28.473776",
+            "referenceNumber": "SY-612D3CAC",
+            "pdfUrl": null,
+            "timeline": [
+                {
+                    "id": "ceb6bf3e-88b3-44fc-a4c4-44de41ca60c2",
+                    "label": "Matched",
+                    "description": "Scheme matched by AI agent",
+                    "timestamp": "2026-03-13T14:59:28.473795",
+                    "status": "done",
+                    "icon": "sparkles"
+                },
+                {
+                    "id": "33cfa09e-8f75-4c0d-9a29-7fe6a2c7370c",
+                    "label": "Application Submitted",
+                    "description": "Auto-submitted via portal automation",
+                    "timestamp": "2026-03-13T14:59:28.473811",
+                    "status": "done",
+                    "icon": "send"
+                },
+                {
+                    "id": "67c4d346-0835-43be-b3f1-73797519cc38",
+                    "label": "Under Review",
+                    "description": "Government office is reviewing application",
+                    "timestamp": "",
+                    "status": "active",
+                    "icon": "clock"
+                }
+            ]
+        },
+        {
+            "id": "d60854c4-5b42-4477-ac17-57390a21262a",
+            "userId": "default_user",
+            "schemeId": "s1",
+            "schemeName": "PM Fasal Bima Yojana",
+            "status": "submitted",
+            "submittedAt": "2026-03-13T15:23:36.546018",
+            "updatedAt": "2026-03-13T15:23:36.546440",
+            "referenceNumber": "SY-D60854C4",
+            "pdfUrl": null,
+            "timeline": [
+                {
+                    "id": "67b2ad52-7b05-4fff-90e8-5fcc3d7eb69e",
+                    "label": "Matched",
+                    "description": "Scheme matched by AI agent",
+                    "timestamp": "2026-03-13T15:23:36.546463",
+                    "status": "done",
+                    "icon": "sparkles"
+                },
+                {
+                    "id": "436b88b4-4010-4a19-83f9-9319aea7f75b",
+                    "label": "Application Submitted",
+                    "description": "Auto-submitted via portal automation",
+                    "timestamp": "2026-03-13T15:23:36.546639",
+                    "status": "done",
+                    "icon": "send"
+                },
+                {
+                    "id": "7c2ad6fb-5df8-4887-9513-99ab8f6c5bab",
+                    "label": "Under Review",
+                    "description": "Government office is reviewing application",
+                    "timestamp": "",
+                    "status": "active",
+                    "icon": "clock"
+                }
+            ]
+        }
+    ]
+}
