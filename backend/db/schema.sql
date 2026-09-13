@@ -1,7 +1,5 @@
-"""
-PostgreSQL Schema for Sylithe Gov Agent
-Run with: psql -U postgres -d sylithe -f schema.sql
-"""
+-- PostgreSQL Schema for Sylithe Gov Agent
+-- Run with: psql -U postgres -d sylithe -f schema.sql
 
 -- ──────────────────────────────────────────────────────────────────────────────
 -- 1. USERS (citizen profiles)

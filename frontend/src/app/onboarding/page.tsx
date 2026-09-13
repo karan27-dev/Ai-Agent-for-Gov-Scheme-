@@ -119,7 +119,7 @@ export default function OnboardingPage() {
         if (!isLast) { setStep((s) => s + 1); return; }
         setSubmitting(true);
         try {
-            const response = await fetch("http://localhost:8000/api/users/profile", {
+            const response = await fetch("http://127.0.0.1:8000/api/users/profile", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(answers),
@@ -127,7 +127,7 @@ export default function OnboardingPage() {
             if (!response.ok) throw new Error("Failed to save profile");
             setSubmitting(false);
             setDone(true);
-            setTimeout(() => router.push("/dashboard"), 3000);
+            setTimeout(() => router.push("/agent"), 3000);
         } catch (error) {
             console.error(error);
             setSubmitting(false);

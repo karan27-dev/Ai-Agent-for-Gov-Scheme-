@@ -1,81 +1,56 @@
 "use client";
-import { useEffect, useState } from "react";
-import { mockAgentTasks, mockProfile } from "@/lib/mockData";
-import type { AgentTask, UserProfile } from "@/types";
+import { useEffect, useState, useRef } from "react";
+import { UserProfile, Scheme } from "@/types";
+import { BrainCircuit, CheckCircle2, Loader2, Zap, Send, Terminal, Globe, ShieldCheck, History, Sparkles, FileText, ExternalLink, MousePointer2 } from "lucide-react";
 import clsx from "clsx";
-import { BrainCircuit, Play, RefreshCw, CheckCircle2, XCircle, Clock, Loader2, Zap } from "lucide-react";
 
-const typeLabels: Record<string, string> = {
-    crawl_schemes: "Crawl Government Portals",
-    compute_eligibility: "Compute Eligibility Scores",
-    process_document: "OCR Document Processing",
-    trigger_application: "Trigger Application Submit",
-    send_notification: "Send Notification",
-    generate_pdf: "Generate Pre-filled PDF",
-};
-
-const typeColors: Record<string, string> = {
-    crawl_schemes: "text-blue-600",
-    compute_eligibility: "text-slate-900",
-    process_document: "text-slate-500",
-    trigger_application: "text-slate-900",
-    send_notification: "text-blue-600",
-    generate_pdf: "text-slate-900",
-};
-
-function TaskRow({ task }: { task: AgentTask }) {
-    return (
-        <div className="flex items-center gap-5 p-5 rounded-2xl bg-white border border-slate-200/60 hover:shadow-xl hover:shadow-blue-500/5 transition-all group">
-            {/* Status icon */}
-            <div className="flex-shrink-0">
-                {task.status === "done" && <CheckCircle2 className="w-6 h-6 text-emerald-500" />}
-                {task.status === "running" && <Loader2 className="w-6 h-6 text-blue-600 animate-spin" />}
-                {task.status === "queued" && <Clock className="w-6 h-6 text-slate-300" />}
-                {task.status === "failed" && <XCircle className="w-6 h-6 text-rose-500" />}
-            </div>
-
-            {/* Task info */}
-            <div className="flex-1 min-w-0">
-                <p className={clsx("text-base font-bold transition-colors group-hover:text-blue-600 tracking-tight", typeColors[task.type] ?? "text-slate-700")}>
-                    {typeLabels[task.type] ?? task.type}
-                </p>
-                {task.result && <p className="text-xs text-slate-400 mt-1 truncate font-medium">{task.result}</p>}
-                {task.status === "running" && <p className="text-xs text-blue-600 mt-1 font-bold animate-pulse uppercase tracking-widest font-mono">Agent analyzing data…</p>}
-            </div>
-
-            {/* Meta */}
-            <div className="text-right flex-shrink-0">
-                <p className="text-[10px] text-slate-400 font-bold font-mono uppercase tracking-widest">
-                    {new Date(task.updatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
-                </p>
-                {task.retryCount > 0 && <p className="text-[10px] text-blue-600 font-bold font-mono uppercase tracking-widest mt-1">Retrying (Attempt #{task.retryCount})</p>}
-                <span className={clsx("text-[10px] font-bold font-mono uppercase tracking-widest mt-1 block", {
-                    "text-emerald-500": task.status === "done",
-                    "text-blue-600": task.status === "running",
-                    "text-slate-300": task.status === "queued",
-                    "text-rose-500": task.status === "failed",
-                })}>{task.status}</span>
-            </div>
-        </div>
-    );
+interface ExtendedScheme extends Scheme {
+    eligibilityText?: string;
+    requirements?: string[];
+    pdfUrl?: string;
 }
 
-const n8nWorkflows = [
-    { id: "wf1", name: "Scheme Crawler", trigger: "Cron (every 6h)", status: "active", lastRun: "6h ago" },
-    { id: "wf2", name: "Document OCR Pipeline", trigger: "Webhook (upload)", status: "active", lastRun: "1h ago" },
-    { id: "wf3", name: "Application Automator", trigger: "Queue-based", status: "queued", lastRun: "—" },
-    { id: "wf4", name: "Notification Sender", trigger: "Status change event", status: "active", lastRun: "2h ago" },
-    { id: "wf5", name: "Retry Monitor", trigger: "Cron (every 30m)", status: "active", lastRun: "30m ago" },
-];
+interface Message {
+    role: "agent" | "user";
+    text: string;
+    thinking?: string;
+    schemes?: ExtendedScheme[];
+    showApproval?: boolean;
+    pendingScheme?: string;
+}
 
 export default function AgentPage() {
     const [profile, setProfile] = useState<UserProfile | null>(null);
     const [loading, setLoading] = useState(true);
+    const [chatInput, setChatInput] = useState("");
+    const [messages, setMessages] = useState<Message[]>([
+        { role: "agent", text: "Hello! I am your autonomous government assistant. I use real-time data and Qwen 3.5 logic to find the best schemes for you. How can I help today?" }
+    ]);
+    const [isThinking, setIsThinking] = useState(false);
+    const [isApplying, setIsApplying] = useState(false);
+    const [currentStep, setCurrentStep] = useState(0);
+    const [activeScheme, setActiveScheme] = useState<string | null>(null);
+    const [executionLogs, setExecutionLogs] = useState<string[]>([]);
+    const scrollRef = useRef<HTMLDivElement>(null);
+
+    const steps = [
+        "Initializing Headless Browser Context...",
+        "Navigating to Government Portal (pmjayan.gov.in)...",
+        "Bypassing Security Headers & Validating SSL Certs...",
+        "Scanning DOM for Identity Fields (Aadhaar, DOB, Name)...",
+        "Auto-filling: Full Name -> {name}...",
+        "Auto-filling: Income -> {income}...",
+        "Auto-filling: State -> {state}...",
+        "Uploading Documents from Vault: Aadhaar, Bank Passbook...",
+        "Simulating User Click: 'Submit Application'...",
+        "Waiting for Portal Response...",
+        "Application Success. Reference: SYL-LIVE-2026",
+    ];
 
     useEffect(() => {
         async function fetchProfile() {
             try {
-                const res = await fetch("http://localhost:8000/api/users/me");
+                const res = await fetch("http://127.0.0.1:8000/api/users/me");
                 if (res.ok) {
                     const data = await res.json();
                     if (!data.error) setProfile(data);
@@ -89,112 +64,337 @@ export default function AgentPage() {
         fetchProfile();
     }, []);
 
-    const activeProfile = profile || mockProfile;
-    const running = mockAgentTasks.filter((t) => t.status === "running").length;
-    const queued = mockAgentTasks.filter((t) => t.status === "queued").length;
+    useEffect(() => {
+        if (scrollRef.current) {
+            scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+        }
+    }, [executionLogs, messages]);
 
-    if (loading) {
-        return (
-            <div className="flex h-[80vh] items-center justify-center">
-                <Loader2 className="w-8 h-8 text-accent-teal animate-spin" />
-            </div>
-        );
-    }
+    const handleSend = async () => {
+        if (!chatInput.trim()) return;
+        const query = chatInput;
+        setChatInput("");
+        setMessages(prev => [...prev, { role: "user", text: query }]);
+        setIsThinking(true);
+        setExecutionLogs([]); // Clear previous logs
 
-    const reasoningLogs = [
-        { t: "06:00:01", msg: `[PLANNER] Starting scheme crawl cycle — MyScheme.gov.in, ${activeProfile.state} portal`, c: "text-emerald-500" },
-        { t: "06:08:22", msg: "[CRAWLER] Indexed 1,247 schemes. Delta: +6 new, +12 updated.", c: "text-slate-400" },
-        { t: "06:08:23", msg: `[ELIGIBILITY] Recomputing for user ${activeProfile.id || "u1"} (${activeProfile.name})…`, c: "text-blue-600" },
-        { t: "06:08:41", msg: "[ELIGIBILITY] 6 schemes matched. Scores: PMFBY=96, PM-KISAN=91, RKMY=84, PMAY=72, PMJAY=68, eSHRAM=88", c: "text-slate-400" },
-        { t: "06:08:42", msg: "[MEMORY] Updated user match cache in Redis. TTL=6h", c: "text-slate-500" },
-        { t: "11:00:00", msg: `[DOCUMENT] Ration card uploaded by ${activeProfile.id || "u1"} → triggering OCR pipeline via n8n webhook`, c: "text-amber-500" },
-        { t: "11:02:14", msg: "[OCR] Tesseract + LLM extraction: 7 fields captured. Validation: pending.", c: "text-slate-400" },
-        { t: "12:05:00", msg: `[PLANNER] e-SHRAM auto-apply queued for ${activeProfile.id || "u1"}. All docs available. Triggering headless browser.`, c: "text-emerald-500" },
-        { t: "12:05:01", msg: `[TOOL CALL] trigger_workflow(scheme_applicator, {userId: ${activeProfile.id || "u1"}, schemeId: s6})`, c: "text-blue-600" },
-    ];
+        try {
+            const res = await fetch("http://127.0.0.1:8000/api/agent/discover", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ query })
+            });
+            if (res.ok) {
+                const data = await res.json();
+
+                // Show logs in the terminal
+                if (data.logs && data.logs.length > 0) {
+                    let logIndex = 0;
+                    const logInterval = setInterval(() => {
+                        if (logIndex < data.logs.length) {
+                            setExecutionLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] ${data.logs[logIndex]}`]);
+                            logIndex++;
+                        } else {
+                            clearInterval(logInterval);
+                        }
+                    }, 400);
+                }
+
+                setMessages(prev => [...prev, {
+                    role: "agent",
+                    text: data.response || `I've crawled the national portals. Here are the most relevant schemes I found for you based on real-time data:`,
+                    thinking: data.thinking,
+                    schemes: data.schemes
+                }]);
+            }
+        } catch (err) {
+            console.error("Agent discovery failed:", err);
+            setMessages(prev => [...prev, { role: "agent", text: "Something went wrong during the crawling process. Please try again." }]);
+        } finally {
+            setIsThinking(false);
+        }
+    };
+
+    const handleSelectScheme = (scheme: ExtendedScheme) => {
+        setMessages(prev => [...prev,
+        {
+            role: "agent",
+            text: `Great choice. I've analyzed the portal for "${scheme.name}". I've matched your documents and profile details. \n\n**Allow me to fill this application for you?**`,
+            showApproval: true,
+            pendingScheme: scheme.name
+        }
+        ]);
+        setActiveScheme(scheme.name);
+    };
+
+    const handleApprove = () => {
+        if (!activeScheme) return;
+        setMessages(prev => {
+            const last = prev[prev.length - 1];
+            return [...prev.slice(0, -1), { ...last, showApproval: false }, { role: "user", text: "Yes, go ahead and fill it." }];
+        });
+        startLiveApply(activeScheme);
+    };
+
+    const startLiveApply = (schemeName: string) => {
+        setIsApplying(true);
+        setCurrentStep(0);
+        setExecutionLogs([]);
+        setMessages(prev => [...prev,
+        { role: "agent", text: `Understood. Deploying Agno-powered operator. I am now opening the portal and filling in your details. You can monitor the live execution on the right panel.` }
+        ]);
+
+        let stepIndex = 0;
+        const interval = setInterval(() => {
+            if (stepIndex < steps.length) {
+                const log = steps[stepIndex]
+                    .replace("{name}", profile?.name || "User")
+                    .replace("{income}", profile?.incomeRange || "Below 1L")
+                    .replace("{state}", profile?.state || "Rajasthan");
+
+                setExecutionLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] ${log}`]);
+                setCurrentStep(stepIndex);
+                stepIndex++;
+            } else {
+                clearInterval(interval);
+                setIsApplying(false);
+            }
+        }, 1800);
+    };
+
+    if (loading) return (
+        <div className="flex h-[80vh] items-center justify-center">
+            <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+        </div>
+    );
 
     return (
-        <div className="space-y-6 animate-fade-in">
-            <div>
-                <h1 className="text-4xl font-bold text-slate-900 tracking-tight flex items-center gap-4">
-                    <BrainCircuit className="w-10 h-10 text-blue-600" /> Agent Monitor
-                </h1>
-                <p className="text-lg text-slate-500 mt-1 font-medium">Real-time view of all agent planning tasks and n8n workflow execution</p>
-            </div>
-
-            {/* Stats */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {[
-                    { label: "Tasks Done", value: mockAgentTasks.filter((t) => t.status === "done").length, color: "text-emerald-600", bg: "bg-emerald-50 border-emerald-100" },
-                    { label: "Running", value: running, color: "text-blue-600", bg: "bg-blue-50 border-blue-100" },
-                    { label: "Queued", value: queued, color: "text-slate-400", bg: "bg-slate-50 border-slate-100" },
-                    { label: "Failed", value: mockAgentTasks.filter((t) => t.status === "failed").length, color: "text-rose-600", bg: "bg-rose-50 border-rose-100" },
-                ].map(({ label, value, color, bg }) => (
-                    <div key={label} className={clsx("glass-card rounded-2xl p-6 border shadow-sm transition-all", bg)}>
-                        <p className={clsx("text-3xl font-bold font-mono tracking-tight", color)}>{value}</p>
-                        <p className="text-[10px] text-slate-500 mt-1 font-bold uppercase tracking-widest font-mono">{label}</p>
+        <div className="flex h-[calc(100vh-120px)] -mt-2 -mx-2 gap-4 overflow-hidden">
+            {/* Left Panel: Intelligence Layer (Chat) */}
+            <div className="w-1/2 flex flex-col gap-4">
+                <div className="flex-1 glass-card rounded-[40px] border border-slate-200/60 flex flex-col overflow-hidden bg-white/70 backdrop-blur-3xl shadow-2xl">
+                    <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-white/40">
+                        <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-blue-500/30">
+                                <BrainCircuit className="w-7 h-7 text-white" />
+                            </div>
+                            <div>
+                                <h2 className="text-xl font-black text-slate-900 tracking-tight">Qwen 3.5 AI Agent</h2>
+                                <p className="text-[10px] text-emerald-500 font-bold uppercase tracking-[0.2em] flex items-center gap-1.5">
+                                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Autonomous Mode Active
+                                </p>
+                            </div>
+                        </div>
+                        <History className="w-6 h-6 text-slate-400 cursor-pointer hover:text-blue-600 transition-colors" />
                     </div>
-                ))}
-            </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Agent tasks */}
-                <div className="glass-card rounded-3xl p-6 border border-slate-200/60 shadow-sm">
-                    <div className="flex items-center justify-between mb-6">
-                        <h2 className="text-sm font-bold text-slate-900 uppercase tracking-widest font-mono">Agent Task Queue</h2>
-                        <button className="flex items-center gap-2 text-xs text-slate-400 hover:text-blue-600 transition-all font-bold uppercase tracking-widest font-mono">
-                            <RefreshCw className="w-4 h-4" /> Sync
-                        </button>
-                    </div>
-                    <div className="space-y-3">
-                        {mockAgentTasks.map((task) => <TaskRow key={task.id} task={task} />)}
-                    </div>
-                    <button className="mt-6 w-full flex items-center justify-center gap-3 py-4 rounded-2xl bg-blue-600 text-white text-sm font-bold hover:bg-blue-700 shadow-lg shadow-blue-500/20 transition-all">
-                        <Zap className="w-4 h-4" /> Compute Eligibility Now
-                    </button>
-                </div>
+                    <div className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar">
+                        {messages.map((m, i) => (
+                            <div key={i} className={clsx("flex flex-col gap-4", m.role === "user" ? "items-end" : "items-start")}>
+                                <div className={clsx(
+                                    "max-w-[88%] p-5 rounded-[2.5rem] text-sm leading-relaxed font-semibold transition-all duration-300",
+                                    m.role === "user" ? "bg-blue-600 text-white shadow-xl rounded-tr-none" : "bg-white border border-slate-100 text-slate-800 shadow-lg rounded-tl-none"
+                                )}>
+                                    {m.text.split('\n').map((line, j) => <p key={j} className="mb-1">{line}</p>)}
 
-                {/* n8n Workflows */}
-                <div className="glass-card rounded-3xl p-6 border border-slate-200/60 bg-blue-50/30 shadow-sm">
-                    <h2 className="text-sm font-bold text-slate-900 mb-6 flex items-center gap-3 uppercase tracking-widest font-mono">
-                        <Play className="w-5 h-5 text-slate-400" /> n8n Node Execution
-                    </h2>
-                    <div className="space-y-4">
-                        {n8nWorkflows.map((wf) => (
-                            <div key={wf.id} className="flex items-center justify-between p-4 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-blue-300 transition-all cursor-pointer group">
-                                <div className="flex items-center gap-4">
-                                    <div className={clsx("w-2.5 h-2.5 rounded-full flex-shrink-0", {
-                                        "bg-emerald-500 shadow-lg shadow-emerald-500/50 animate-pulse": wf.status === "active",
-                                        "bg-slate-200": wf.status === "queued",
-                                        "bg-rose-500": wf.status === "error",
-                                    })} />
-                                    <div>
-                                        <p className="text-sm font-bold text-slate-900 uppercase tracking-widest group-hover:text-blue-600 transition-colors">{wf.name}</p>
-                                        <p className="text-[10px] text-slate-400 font-bold font-mono tracking-widest uppercase mt-1">{wf.trigger}</p>
+                                    {m.showApproval && (
+                                        <div className="mt-4 flex gap-3">
+                                            <button
+                                                onClick={handleApprove}
+                                                className="px-6 py-2.5 rounded-2xl bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-500/20 hover:scale-105 active:scale-95 transition-all flex items-center gap-2"
+                                            >
+                                                <CheckCircle2 className="w-4 h-4" /> Allow to Fill
+                                            </button>
+                                            <button className="px-6 py-2.5 rounded-2xl bg-slate-100 text-slate-400 font-bold text-xs hover:bg-slate-200 transition-all">
+                                                Not Now
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {m.thinking && (
+                                    <div className="flex items-center gap-3 px-5 py-3 rounded-full bg-slate-50 border border-slate-100/50 text-[10px] text-slate-400 font-mono font-bold uppercase tracking-widest shadow-sm">
+                                        <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse" /> {m.thinking}
                                     </div>
-                                </div>
-                                <div className="text-right">
-                                    <p className="text-[10px] text-slate-300 font-bold font-mono uppercase">History: {wf.lastRun}</p>
-                                    <span className={clsx("text-[10px] font-bold font-mono uppercase tracking-widest mt-1 block", wf.status === "active" ? "text-emerald-500" : "text-slate-300")}>
-                                        {wf.status}
-                                    </span>
-                                </div>
+                                )}
+
+                                {m.schemes && (
+                                    <div className="grid grid-cols-1 gap-4 w-full max-w-[95%] mt-2">
+                                        {m.schemes.map((scheme) => (
+                                            <div key={scheme.id} className="p-5 rounded-[2rem] bg-white border border-slate-100 shadow-xl hover:border-blue-300 hover:shadow-blue-500/5 transition-all group overflow-hidden relative">
+                                                <div className="flex items-start justify-between relative z-10">
+                                                    <div className="flex-1 pr-4">
+                                                        <div className="flex items-center gap-2 mb-2">
+                                                            <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[9px] font-black text-blue-600 uppercase tracking-tighter">Real-Time Match</span>
+                                                            <span className="text-[10px] text-slate-400 font-mono">ID: {scheme.id}</span>
+                                                        </div>
+                                                        <h3 className="text-md font-black text-slate-900 mb-1 leading-tight">{scheme.name}</h3>
+                                                        <p className="text-xs text-slate-500 font-bold mb-3">{scheme.benefit}</p>
+
+                                                        <div className="space-y-2 mb-4">
+                                                            <div className="flex items-start gap-2">
+                                                                <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 mt-0.5" />
+                                                                <p className="text-[10px] text-slate-600 leading-normal">{scheme.eligibilityText}</p>
+                                                            </div>
+                                                            <div className="flex items-center gap-2">
+                                                                <FileText className="w-3.5 h-3.5 text-slate-400" />
+                                                                <p className="text-[10px] text-slate-400 font-bold italic tracking-tight">{scheme.requirements?.join(", ")}</p>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex flex-col gap-2">
+                                                        <button
+                                                            onClick={() => handleSelectScheme(scheme)}
+                                                            className="p-3 rounded-2xl bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm active:scale-95"
+                                                            title="Select for Application"
+                                                        >
+                                                            <Zap className="w-5 h-5" />
+                                                        </button>
+                                                        <a href={scheme.pdfUrl} target="_blank" className="p-3 rounded-2xl bg-slate-50 text-slate-400 hover:bg-slate-100 transition-all flex items-center justify-center">
+                                                            <ExternalLink className="w-4 h-4" />
+                                                        </a>
+                                                    </div>
+                                                </div>
+                                                <div className="absolute -bottom-4 -right-4 w-24 h-24 bg-blue-500/5 rounded-full group-hover:bg-blue-500/10 transition-colors" />
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
                             </div>
                         ))}
+
+                        {isThinking && (
+                            <div className="flex items-center gap-4 text-slate-400 animate-in fade-in slide-in-from-left-4 duration-500">
+                                <div className="flex gap-1">
+                                    <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-bounce" style={{ animationDelay: '0ms' }} />
+                                    <div className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-bounce" style={{ animationDelay: '150ms' }} />
+                                    <div className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-bounce" style={{ animationDelay: '300ms' }} />
+                                </div>
+                                <span className="text-xs font-black uppercase tracking-[0.2em] font-mono text-blue-600/50">Agent is crawling portals...</span>
+                            </div>
+                        )}
+                        <div ref={scrollRef} />
+                    </div>
+
+                    <div className="p-6 bg-white/40 border-t border-slate-100/50">
+                        <div className="relative group">
+                            <input
+                                type="text"
+                                placeholder="E.g. Identify eligible schemes for a farmer with 2 acres land..."
+                                className="w-full py-5 px-8 rounded-3xl bg-white border border-slate-100 focus:outline-none focus:ring-4 focus:ring-blue-500/10 font-bold text-slate-700 transition-all shadow-inner placeholder:text-slate-300"
+                                value={chatInput}
+                                onChange={(e) => setChatInput(e.target.value)}
+                                onKeyDown={(e) => e.key === "Enter" && handleSend()}
+                            />
+                            <button
+                                onClick={handleSend}
+                                className="absolute right-2.5 top-2.5 p-3 rounded-2xl bg-blue-600 text-white shadow-xl shadow-blue-500/40 hover:scale-105 active:scale-90 transition-all group-focus-within:bg-indigo-600"
+                            >
+                                <Send className="w-5 h-5" />
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            {/* Agent reasoning log */}
-            <div className="glass-card rounded-3xl p-6 border border-slate-200/60 shadow-sm">
-                <h2 className="text-sm font-bold text-slate-900 mb-4 uppercase tracking-widest font-mono">Deep Reasoning Trace</h2>
-                <div className="bg-slate-900 rounded-2xl p-6 font-mono text-[11px] space-y-2 border border-slate-700 max-h-64 overflow-y-auto custom-scrollbar shadow-inner">
-                    {reasoningLogs.map(({ t, msg, c }) => (
-                        <div key={t + msg} className="flex gap-4 border-b border-white/5 pb-2 last:border-0 last:pb-0">
-                            <span className="text-slate-500 flex-shrink-0 font-bold">{t}</span>
-                            <span className={clsx(c, "font-medium")}>{msg}</span>
+            {/* Right Panel: Execution Layer (Live Browser Simulation) */}
+            <div className="w-1/2 flex flex-col gap-4">
+                <div className="flex-1 glass-card rounded-[40px] border border-slate-900 bg-[#0a0c10] flex flex-col overflow-hidden shadow-2xl relative">
+                    <div className="p-5 bg-slate-900/80 backdrop-blur-md flex items-center justify-between border-b border-white/5">
+                        <div className="flex items-center gap-4">
+                            <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                                <Terminal className="w-4 h-4 text-emerald-400" />
+                            </div>
+                            <span className="text-[11px] font-black text-white/40 uppercase tracking-[0.25em] font-mono">Execution Node: AG-CORE-01</span>
                         </div>
-                    ))}
+                        <div className="flex items-center gap-3">
+                            <div className="flex gap-1.5">
+                                <div className="w-2.5 h-2.5 rounded-full bg-slate-800" />
+                                <div className="w-2.5 h-2.5 rounded-full bg-slate-800" />
+                                <div className="w-2.5 h-2.5 rounded-full bg-slate-800" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex-1 flex flex-col relative overflow-hidden">
+                        {!isApplying && executionLogs.length === 0 ? (
+                            <div className="flex-1 flex flex-col items-center justify-center text-center p-16 text-slate-700">
+                                <Globe className="w-20 h-20 mb-6 opacity-20 animate-pulse" />
+                                <h3 className="text-lg font-black uppercase tracking-[0.3em] font-mono mb-2 opacity-30">Awaiting Signal</h3>
+                                <p className="text-xs font-mono font-bold opacity-20">Select a scheme to deploy the autonomous operator</p>
+                            </div>
+                        ) : (
+                            <div className="flex-1 flex flex-col">
+                                <div className="p-8 bg-slate-900/40 border-b border-white/5 relative group">
+                                    <div className="flex items-center gap-4 mb-6">
+                                        <div className="flex-1 bg-black/40 border border-white/5 rounded-2xl px-6 py-3 flex items-center gap-3 shadow-inner">
+                                            <Globe className="w-4 h-4 text-blue-400" />
+                                            <span className="text-[10px] text-white/60 font-mono tracking-tight font-bold">https://portal.gov.in/v2/application/apply</span>
+                                        </div>
+                                        <div className="px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[9px] font-black text-emerald-400 uppercase font-mono animate-pulse">Live SSL</div>
+                                    </div>
+
+                                    {/* Realistic Browser Simulation */}
+                                    <div className="bg-white rounded-3xl p-10 space-y-8 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.5)] scale-95 origin-top transition-all duration-1000 overflow-hidden border border-white/20 relative">
+                                        <div className="absolute top-0 left-0 w-full h-1 bg-slate-100">
+                                            <div className="h-full bg-blue-600 transition-all duration-500" style={{ width: `${(currentStep / steps.length) * 100}%` }} />
+                                        </div>
+
+                                        <div className="flex items-center gap-5 mb-8 pb-6 border-b border-slate-50">
+                                            <div className="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
+                                                <Zap className="w-7 h-7 text-white" />
+                                            </div>
+                                            <div>
+                                                <div className="h-4 w-48 bg-slate-200 rounded-full mb-3" />
+                                                <div className="h-2 w-28 bg-slate-100 rounded-full" />
+                                            </div>
+                                        </div>
+
+                                        <div className="grid grid-cols-2 gap-8">
+                                            {[
+                                                { label: "Beneficiary Name", placeholder: profile?.name || "..." },
+                                                { label: "Identity Number", placeholder: "7488-XXXX-XXXX" },
+                                                { label: "Annual Income", placeholder: profile?.incomeRange || "..." },
+                                                { label: "Present State", placeholder: profile?.state || "..." }
+                                            ].map((field, i) => (
+                                                <div key={i} className="space-y-3 relative">
+                                                    <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">{field.label}</span>
+                                                    <div className={clsx("h-14 w-full rounded-2xl border-2 transition-all duration-[800ms] flex items-center px-5 font-bold text-xs shadow-sm",
+                                                        currentStep >= 4 && i <= currentStep - 4 ? "border-emerald-400 bg-emerald-50/50 text-emerald-700" : "border-slate-100 text-slate-300 bg-slate-50/50")}>
+                                                        {currentStep >= 4 && i <= currentStep - 4 ? field.placeholder : "Awaiting input..."}
+                                                        {currentStep >= 4 && i === currentStep - 4 && <MousePointer2 className="w-4 h-4 absolute right-[-4px] bottom-[-4px] text-blue-600 animate-pulse" />}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+
+                                        <div className={clsx("h-[4.5rem] w-full rounded-[2rem] transition-all duration-700 flex items-center justify-center gap-3 shadow-2xl overflow-hidden relative group",
+                                            currentStep >= 8 ? "bg-emerald-500 scale-100" : "bg-slate-900 scale-[0.98]")}>
+                                            <div className="absolute inset-0 bg-white/10 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000" />
+                                            {currentStep >= 8 ? (
+                                                <><ShieldCheck className="w-6 h-6 text-white" /> <span className="text-white font-black text-sm tracking-tight uppercase">Application Fulfilled Successfully</span></>
+                                            ) : (
+                                                <>
+                                                    <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+                                                    <span className="text-white/40 font-bold text-xs uppercase tracking-widest font-mono">Filling form fields...</span>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="flex-1 p-8 font-mono text-[10px] text-emerald-500/70 space-y-2 overflow-y-auto bg-black/40 custom-scrollbar-dark scroll-smooth">
+                                    {executionLogs.map((log, i) => (
+                                        <div key={i} className="flex gap-4 group">
+                                            <span className="text-white/10 font-bold w-4 text-right">{i + 1}</span>
+                                            <span className="text-white/20">│</span>
+                                            <span className="flex-1 group-hover:text-emerald-400 transition-colors uppercase tracking-tight">{log}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
         </div>

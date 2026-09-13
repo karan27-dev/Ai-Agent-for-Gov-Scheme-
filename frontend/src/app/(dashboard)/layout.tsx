@@ -1,3 +1,4 @@
+"use client";
 import Sidebar from "@/components/layout/Sidebar";
 import Topbar from "@/components/layout/Topbar";
 import { HeroSection } from "@/components/ui/hero-section-with-smooth-bg-shader";
